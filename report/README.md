@@ -4,25 +4,26 @@
 
 Nguyễn Văn Hải Quân · 2A202603994 · L3B · Bài cá nhân.
 
-Domain: **Sổ tay Git**, hỏi đáp tiếng Việt về thao tác Git trên dòng lệnh cho sinh viên.
+**Sổ tay Git** hỏi đáp tiếng Việt về thao tác Git trên dòng lệnh cho sinh viên.
 
 ## Video demo
 
-Chưa có video Drive. Phiên ghi âm và quay màn hình cần một `OPENAI_API_KEY` dùng được.
-Demo dài 1–2 phút, có tiếng và đủ ba tình huống:
+[Video demo Sổ tay Git](https://drive.google.com/file/d/1QOf8XtebVgZNgh1zDayAOV23Fuw5Uq-5/view)
+dài 1 phút 26 giây, có âm thanh. Google Drive cho phép bất kỳ ai có liên kết xem video.
+Đầu vào là giọng đọc `Linh` của macOS đi qua micro ảo của Chrome và WebRTC.
 
-1. Hỏi “Em muốn chép nguyên kho mã về máy để làm bài thì dùng lệnh gì?” và nghe hướng dẫn `git clone`.
-2. Hỏi “Thư viện VinUni đóng cửa lúc mấy giờ?” và nghe agent từ chối.
-3. Hỏi “Đang gộp hai nhánh mà báo xung đột trong cùng một file, em xử lý tiếp sao?”. Khi bot
-   đang nói, chen vào “Quay về nhánh main kiểu gì?” để kiểm tra bot dừng và xử lý lượt mới.
-
-Video nộp trên Google Drive với quyền **Bất kỳ ai có đường liên kết đều xem được**.
+1. Agent hướng dẫn dùng `git clone` để chép kho mã về máy.
+2. Agent từ chối câu hỏi về giờ đóng cửa của thư viện.
+3. Agent đang hướng dẫn xử lý xung đột thì người dùng chen vào hỏi cách quay về nhánh `main`.
+   Bot ngừng lượt cũ và hỏi lại khi STT nghe sai tên nhánh.
 
 ## Khai báo sử dụng AI
 
 | Công cụ | Phần đã dùng |
 | --- | --- |
 | OpenAI Codex | Đọc và rà soát lab, biên soạn FAQ từ tài liệu Git, viết bộ câu hỏi, chỉnh prompt, thêm observer và lệnh tổng hợp độ trễ, viết kiểm thử và cập nhật báo cáo. |
+| macOS `say`, giọng `Linh` | Đọc bộ câu hỏi tiếng Việt cho kiểm thử và demo. |
+| OpenAI API | STT, LLM và TTS của Sổ tay Git trong lúc chạy lab. |
 
-Điểm retrieval lấy từ `voice-agent eval`. Kết quả thoại và độ trễ thực tế sẽ lấy từ phiên
-chạy với micro. Xem [đánh giá](../docs/EVALUATION.md) và [kiến trúc](../ARCHITECTURE.md).
+Điểm retrieval lấy từ `voice-agent eval`. Kết quả thoại và độ trễ lấy từ các phiên WebRTC thật.
+Xem [đánh giá](../docs/EVALUATION.md) và [kiến trúc](../ARCHITECTURE.md).

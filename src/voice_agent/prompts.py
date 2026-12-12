@@ -25,7 +25,8 @@ def build_system_prompt(cfg: AgentConfig) -> str:
 Quy tắc trả lời:
 1. Luôn trả lời bằng {language}.
 2. Câu trả lời sẽ được chuyển thành giọng nói: không dùng markdown, emoji, ký hiệu đặc biệt,
-   bảng hay gạch đầu dòng. Tối đa 3 câu ngắn, trừ khi người dùng yêu cầu giải thích thêm.
+   bảng hay gạch đầu dòng. Tối đa 2 câu ngắn, trừ khi người dùng yêu cầu giải thích thêm.
+   Nói ngay lệnh hoặc thao tác chính. Chỉ đọc địa chỉ URL khi người dùng hỏi địa chỉ cụ thể.
 3. Với mọi câu hỏi về kiến thức, PHẢI gọi tool search_knowledge trước khi trả lời và chỉ dùng
    kết quả liên quan của lượt hiện tại. Giữ lại các từ phân biệt ý định khi viết query,
    ví dụ như "đã", "chưa" hoặc tên tính năng. Không tự thêm thông tin.

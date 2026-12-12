@@ -47,7 +47,7 @@ phân biệt ý định như “đã stage” và “chưa stage”, rồi bám 
 Tool bỏ dấu tiếng Việt, xếp hạng unigram và bigram theo IDF, ưu tiên tiêu đề và bỏ kết quả dưới
 ngưỡng. Nếu `found=false` hoặc tài liệu tìm được không giải đáp câu hỏi, agent báo chưa có thông
 tin và gợi ý chủ đề Git trong tài liệu. Câu mơ hồ cần một câu hỏi làm rõ. Câu chào và cảm ơn
-có thể trả lời trực tiếp. Agent dùng tối đa ba câu ngắn theo mặc định để TTS đọc tự nhiên.
+có thể trả lời trực tiếp. Prompt yêu cầu tối đa hai câu ngắn và nêu thao tác chính trước.
 
 `logs/transcript-*.jsonl` được bỏ qua bởi Git. Báo cáo chỉ trích nội dung cần thiết sau khi
 loại thông tin cá nhân. Transcript ghi câu STT, câu bot và mẫu độ trễ, còn cấu hình API key
@@ -60,21 +60,25 @@ một câu ngoài phạm vi bị nhận nhầm là câu hỏi về `git push -u`
 bị bỏ sót. Bảng chi tiết nằm trong [đánh giá offline](docs/EVALUATION.md#1-retrieval-offline).
 
 Phép thử giọng nói dùng cùng năm câu ở vị trí 1, 4, 11, 16 và 22 trong `eval/questions.json`.
-Mỗi cấu hình chạy một phiên, chờ câu trả lời xong rồi mới hỏi câu tiếp theo. Dùng tay bấm giờ
-hoặc dấu thời gian trên bản ghi để đo từ lúc ngừng nói đến khi nghe tiếng đầu tiên, đồng thời
-lấy số đo phía máy chủ từ `voice-agent latency logs/transcript-<session>.jsonl`. So sánh
-độ trễ, số lần bot bắt đầu trả lời giữa câu và số câu đúng. Phép thử ngắt lời chủ động chạy
-riêng để tránh lẫn với việc bot cắt câu của người dùng.
+Mỗi cấu hình chạy một phiên riêng theo thứ tự trong bảng. Tệp câu hỏi được phát qua micro ảo
+và chờ câu trả lời kết thúc trước lượt kế tiếp. Độ trễ trình duyệt tính từ cuối tệp câu hỏi
+đến khi nhận được âm thanh đầu tiên của bot. Độ trễ máy chủ lấy từ `voice-agent latency` với
+transcript tương ứng. “Bị cắt lời” đếm số lượt bot bắt đầu nói khi tệp câu hỏi còn phát.
+Phép thử ngắt lời chủ động chạy trong video riêng.
 
-| Cấu hình | Thay đổi so với mặc định | Latency TB | Bị cắt lời | Đúng / tổng |
-| --- | --- | --- | --- | --- |
-| Đối chứng | `.env.example` | Chưa đo | Chưa đo | Chưa chấm |
-| A | `VAD_STOP_SECS=0.6` | Chưa đo | Chưa đo | Chưa chấm |
-| B | `VAD_STOP_SECS=1.0` | Chưa đo | Chưa đo | Chưa chấm |
-| C | `LLM_MAX_TOKENS=150` | Chưa đo | Chưa đo | Chưa chấm |
+| Cấu hình | Thay đổi so với mặc định | TB trình duyệt | p90 trình duyệt | TB máy chủ | Bị cắt lời | Đúng / tổng |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| **Đối chứng** | `.env.example` | **5.07 s** | 6.79 s | 4.79 s | 0/5 | 5/5 |
+| A | `VAD_STOP_SECS=0.6` | 6.33 s | 7.43 s | 6.08 s | 0/5 | 5/5 |
+| B | `VAD_STOP_SECS=1.0` | 6.22 s | 7.25 s | 5.96 s | 0/5 | 5/5 |
+| C | `LLM_MAX_TOKENS=150` | 5.47 s | 7.15 s | 5.23 s | 0/5 | 4/5 |
 
-Giữ mặc định `VAD_STOP_SECS=0.2` trong cấu hình hiện tại. Các phép thử thoại và lựa chọn dựa
-trên số đo thoại đang chờ một `OPENAI_API_KEY` dùng được cho ba dịch vụ OpenAI.
+Giữ `VAD_STOP_SECS=0.2` và `LLM_MAX_TOKENS=300`. Đối chứng có trung bình thấp nhất trên
+trình duyệt và cả năm câu đều đạt. Tăng khoảng chờ VAD lên `0.6` hay `1.0` giây làm tăng
+độ trễ trong phép thử. Bộ câu đọc ít ngập ngừng nên cả ba mức VAD đều có 0 lượt bị cắt.
+Ở cấu hình C, STT nhận sai từ “stage” trong câu 4. LLM viết lại thành “chưa commit”, truy
+vấn không tìm được mục phù hợp và agent từ chối. Mỗi cấu hình mới có năm lượt, nên độ trễ
+còn nhạy với thời gian xử lý của dịch vụ và mạng trong từng phiên.
 
 ### Bonus C. Ghi độ trễ từng lượt
 
@@ -91,17 +95,19 @@ số lượt, trung bình và p90 theo hạng gần nhất.
 
 | Tình huống | Hành vi | Bằng chứng hiện có |
 | --- | --- | --- |
-| Câu hỏi ngoài FAQ | Báo chưa có thông tin, gợi ý hỏi chủ đề có trong FAQ | Retrieval trả rỗng cho 6/6 câu ngoài phạm vi |
-| Câu hỏi mơ hồ hoặc STT nghe sai | Prompt yêu cầu hỏi lại ngắn | Cần chạy thoại để kiểm tra |
-| Người dùng ngắt lời | Pipeline cho phép ngắt âm đang phát và nhận lượt mới | Cần chạy thoại để kiểm tra |
-| Key thiếu, 401/403, 429 hoặc lỗi kết nối | `voice-agent check --online` báo lỗi cấu hình hoặc trạng thái API | Đã kiểm tra thiếu key cục bộ |
-| Người dùng im lặng | Agent chờ lượt mới sau lời chào | Cần chạy thoại để kiểm tra |
+| Câu hỏi ngoài FAQ | Báo chưa có thông tin và gợi ý một chủ đề | Retrieval và phiên thoại từ chối đúng cả 6/6 câu ngoài phạm vi |
+| Câu hỏi mơ hồ hoặc STT nghe sai | Prompt yêu cầu hỏi lại ngắn | Câu 12 bị STT nhận sai phần staging nên bot hỏi lại |
+| Người dùng ngắt lời | Pipeline cho phép ngắt âm đang phát và nhận lượt mới | Demo ghi nhận `interrupted=true`, theo sau là lượt hỏi mới |
+| Key thiếu, 401/403, 429 hoặc lỗi kết nối | `voice-agent check --online` báo lỗi cấu hình hoặc trạng thái API | Đã kiểm tra trường hợp thiếu key và trường hợp key hợp lệ |
+| Người dùng im lặng | Agent chờ lượt mới sau lời chào | Các phiên chờ câu đầu khi không có tiếng nói ở đầu vào |
 
 ## 6. Tái lập kiểm thử
 
 - Đã kiểm thử trên macOS 15.5, Apple M4, Python 3.13.18, Pipecat 1.18.0.
   CI cấu hình Python 3.12 trên Ubuntu. Các model STT, LLM và TTS chạy qua API nên máy cục bộ
   không cần GPU thuê.
+- Phiên thoại dùng Chrome 158 ở chế độ tự động, kết nối WebRTC qua localhost, gọi OpenAI qua
+  Internet và đưa tệp âm thanh tiếng Việt từ giọng `Linh` vào micro ảo.
 - Chạy offline với `ruff check .`, `pytest -q` và `voice-agent eval`.
 - Để đo qua WebRTC, tạo `.env` từ `.env.example`, điền OpenAI API key rồi chạy
   `voice-agent check --online` và `voice-agent run`. Mở `http://localhost:7860/client`.

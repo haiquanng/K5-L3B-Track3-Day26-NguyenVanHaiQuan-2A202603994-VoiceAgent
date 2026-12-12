@@ -90,8 +90,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
     @worker.rtvi.event_handler("on_client_ready")
     async def on_client_ready(rtvi):
         if cfg.greeting:
-            context.add_message({"role": "assistant", "content": cfg.greeting})
-            transcript.write("assistant", cfg.greeting, greeting=True)
+            # TTSSpeakFrame lưu lời chào vào context qua assistant aggregator sau khi phát.
             await worker.queue_frames([TTSSpeakFrame(cfg.greeting)])
         else:
             context.add_message(
