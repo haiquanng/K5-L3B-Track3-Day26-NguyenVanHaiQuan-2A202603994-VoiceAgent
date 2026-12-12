@@ -1,17 +1,21 @@
-"""CLI: voice-agent {check, ask, eval, run, submission-check}."""
+"""CLI: voice-agent {check, ask, eval, run, latency, submission-check}."""
 
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import re
+import statistics
 import subprocess
 import sys
+from pathlib import Path
 
 from .config import PROJECT_ROOT, ConfigError, load_config
 from .evaluation import accuracy, load_cases, run_eval
 from .knowledge import KnowledgeBase
 from .tools import search_knowledge
+from .transcript import LATENCY_EVENT, read_transcript
 
 EVAL_PATH = PROJECT_ROOT / "eval" / "questions.json"
 
@@ -129,6 +133,33 @@ def cmd_run(args: argparse.Namespace) -> int:
     return subprocess.call(cmd, env=os.environ.copy())
 
 
+def cmd_latency(args: argparse.Namespace) -> int:
+    samples = []
+    try:
+        for path in dict.fromkeys(path.resolve() for path in args.paths):
+            for row in read_transcript(path):
+                if not isinstance(row, dict):
+                    raise ValueError(f"{path}: mỗi dòng transcript phải là một JSON object")
+                if row.get("event") != LATENCY_EVENT:
+                    continue
+                seconds = row.get("seconds")
+                if type(seconds) not in (float, int) or not math.isfinite(seconds) or seconds < 0:
+                    raise ValueError(f"{path}: mẫu latency không hợp lệ")
+                samples.append(seconds)
+    except (OSError, ValueError) as exc:
+        print(f"✗ {exc}", file=sys.stderr)
+        return 1
+
+    if not samples:
+        print("✗ Transcript chưa có lượt hỏi đáp đo được latency.", file=sys.stderr)
+        return 1
+
+    samples.sort()
+    p90 = samples[math.ceil(0.9 * len(samples)) - 1]
+    print(f"Số lượt: {len(samples)} | TB: {statistics.mean(samples):.3f} s | p90: {p90:.3f} s")
+    return 0
+
+
 def has_video_link(text: str) -> bool:
     """Có link file Google Drive không (chỉ kiểm tra dạng link, không kiểm tra quyền xem)."""
     return DRIVE_FILE_LINK.search(text) is not None
@@ -218,6 +249,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--host", default="localhost")
     run.add_argument("--port", type=int, default=7860)
     run.set_defaults(func=cmd_run)
+
+    latency = sub.add_parser("latency", help="Tính latency trung bình và p90 từ transcript")
+    latency.add_argument("paths", nargs="+", type=Path, metavar="TRANSCRIPT")
+    latency.set_defaults(func=cmd_latency)
 
     sub.add_parser("submission-check", help="Checklist trước khi nộp bài").set_defaults(
         func=cmd_submission_check

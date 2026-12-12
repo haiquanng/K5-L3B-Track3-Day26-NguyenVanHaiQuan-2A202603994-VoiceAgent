@@ -52,7 +52,10 @@ quadrantChart
 | `KB_TOP_K` | Nhiều kết quả → prompt dài hơn, chậm hơn một chút | 1 / 3 |
 | `STT_PROVIDER=deepgram` | STT streaming, thường nhanh hơn | cần `DEEPGRAM_API_KEY` |
 
-Đọc số đo: log terminal in dòng có `TTFB` cho từng service (bật bởi `enable_metrics=True`).
+Chạy `voice-agent latency` với đường dẫn transcript của cấu hình đang đo để lấy trung bình
+và p90 từ thời điểm VAD ước lượng người dùng ngừng nói đến lúc transport bắt đầu phát âm thanh.
+Đo trên bản ghi khi cần tính đến độ trễ phát trên trình duyệt. Dùng `TTFB` trong terminal để
+xem công đoạn nào chậm.
 
 ## Chất lượng câu trả lời
 

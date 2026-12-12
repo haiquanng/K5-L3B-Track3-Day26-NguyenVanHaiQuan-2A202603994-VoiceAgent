@@ -9,10 +9,11 @@ from pathlib import Path
 from .config import PROJECT_ROOT
 
 LOG_DIR = PROJECT_ROOT / "logs"
+LATENCY_EVENT = "user_to_bot_latency"
 
 
 class TranscriptLogger:
-    """Mỗi dòng: {"ts", "session", "role", "text", ...extra}. Không ghi audio, không ghi key."""
+    """Ghi từng lượt hội thoại hoặc sự kiện độ trễ dưới dạng JSONL."""
 
     def __init__(self, session_id: str, log_dir: Path = LOG_DIR):
         self.session_id = session_id
@@ -20,14 +21,17 @@ class TranscriptLogger:
         self.path = log_dir / f"transcript-{session_id}.jsonl"
 
     def write(self, role: str, text: str | None, **extra: object) -> None:
-        if not text:
-            return
+        if text:
+            self._append({"role": role, "text": text, **extra})
+
+    def write_latency(self, seconds: float) -> None:
+        self._append({"event": LATENCY_EVENT, "seconds": round(seconds, 6)})
+
+    def _append(self, fields: dict[str, object]) -> None:
         record = {
             "ts": round(time.time(), 3),
             "session": self.session_id,
-            "role": role,
-            "text": text,
-            **extra,
+            **fields,
         }
         with self.path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(record, ensure_ascii=False) + "\n")

@@ -14,6 +14,10 @@ Tài liệu: [Checkpoints](CHECKPOINTS.md) · [Hướng dẫn nộp](SUBMISSION.
 
 ## Mục tiêu
 
+**Sổ tay Git** giúp sinh viên hỏi bằng giọng nói về Git trên dòng lệnh, từ sao chép kho mã,
+stage và commit đến tạo nhánh, đồng bộ và xử lý xung đột. FAQ dựa trên
+[tài liệu Git chính thức](https://git-scm.com/docs).
+
 Xây dựng một **voice agent hỏi đáp bằng tiếng Việt** chạy thời gian thực trên trình duyệt:
 
 - nghe người dùng nói (STT), hiểu câu hỏi, trả lời bằng giọng nói (TTS);
@@ -28,19 +32,20 @@ so sánh với các lựa chọn khác: [`docs/01-framework-choice.md`](docs/01-
 
 ```mermaid
 flowchart LR
-    MIC(["🎙️ Người dùng nói"]) --> VAD["⏱️ VAD<br/>đã nói xong chưa?"]
-    VAD --> STT["📝 STT<br/>giọng nói → chữ"]
-    STT --> LLM["🧠 LLM<br/>suy nghĩ + trả lời"]
+    MIC(["🎙️ Người dùng nói"]) --> STT["📝 STT<br/>giọng nói → chữ"]
+    STT --> TURN["⏱️ VAD và gom lượt"]
+    TURN --> LLM["🧠 LLM<br/>suy nghĩ + trả lời"]
     LLM --> TTS["🗣️ TTS<br/>chữ → giọng nói"]
     TTS --> SPK(["🔊 Người dùng nghe"])
     LLM <-->|"tool<br/>search_knowledge"| KB[("📚 knowledge/faq.md")]
-    LLM -.->|"ghi lượt"| LOG[("logs/transcript-*.jsonl")]
+    TURN -.->|"ghi lượt"| LOG[("logs/transcript-*.jsonl")]
+    TTS -.->|"độ trễ qua observer"| LOG
 
     classDef io fill:#e3f2fd,stroke:#1e88e5,color:#0d47a1
     classDef ai fill:#ede7f6,stroke:#5e35b1,color:#311b92
     classDef data fill:#fff8e1,stroke:#f9a825,color:#5d4037
     class MIC,SPK io
-    class VAD,STT,LLM,TTS ai
+    class TURN,STT,LLM,TTS ai
     class KB,LOG data
 ```
 
@@ -59,13 +64,13 @@ sequenceDiagram
     participant K as 📚 Knowledge base
     participant T as TTS
 
-    U->>V: "Thư viện mở cửa mấy giờ?"
+    U->>V: "Chép kho mã về máy kiểu gì?"
     Note over V: chờ im lặng VAD_STOP_SECS (0.2s)
     V->>S: đoạn âm thanh
-    S->>L: "thư viện mở cửa mấy giờ"
-    L->>K: search_knowledge("giờ mở cửa thư viện")
-    K-->>L: found=true · "8h–21h các ngày trong tuần"
-    L->>T: "Thư viện mở từ 8 giờ sáng đến 9 giờ tối."
+    S->>L: "chép kho mã về máy kiểu gì"
+    L->>K: search_knowledge("chép kho mã về máy")
+    K-->>L: found=true · mục git clone
+    L->>T: "Bạn dùng lệnh git clone rồi thêm địa chỉ kho mã."
     T-->>U: 🔊 phát giọng nói
     Note over U,T: Câu ngoài tài liệu → found=false → "Xin lỗi, mình chưa có thông tin này."
 ```
@@ -75,13 +80,14 @@ sequenceDiagram
 
 ## 1. Cài đặt (≈ 5 phút)
 
-Yêu cầu Python 3.11–3.14, trình duyệt Chrome/Edge có micro, và **một OpenAI API key**.
+Yêu cầu Python 3.11–3.14, trình duyệt Chrome/Edge có micro và **một OpenAI API key có API credit**.
+Máy cục bộ chạy WebRTC, VAD và tra cứu FAQ. OpenAI xử lý STT, LLM và TTS nên không cần thuê GPU.
 
 macOS / Linux (bash):
 
 ```bash
-git clone https://github.com/VinUni-AI20k/K5-L3-Track3-Day26-Voice-Agent.git
-cd K5-L3-Track3-Day26-Voice-Agent
+git clone https://github.com/haiquanng/K5-L3B-Track3-Day26-NguyenVanHaiQuan-2A202603994-VoiceAgent.git
+cd K5-L3B-Track3-Day26-NguyenVanHaiQuan-2A202603994-VoiceAgent
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[dev]"
@@ -91,8 +97,8 @@ cp .env.example .env
 Windows (PowerShell):
 
 ```powershell
-git clone https://github.com/VinUni-AI20k/K5-L3-Track3-Day26-Voice-Agent.git
-cd K5-L3-Track3-Day26-Voice-Agent
+git clone https://github.com/haiquanng/K5-L3B-Track3-Day26-NguyenVanHaiQuan-2A202603994-VoiceAgent.git
+cd K5-L3B-Track3-Day26-NguyenVanHaiQuan-2A202603994-VoiceAgent
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
@@ -117,15 +123,16 @@ voice-agent run
 ```
 
 Mở <http://localhost:7860/client>, bấm **Connect**, cho phép micro và nói thử:
-*"Voice agent là gì?"*, *"Làm sao để giảm độ trễ?"*, *"Giá vàng hôm nay bao nhiêu?"*.
+*"Chép kho mã về máy kiểu gì?"*, *"Kiểm tra coi repo có những file mới hay file đã sửa kiểu gì?"*,
+*"Thư viện VinUni đóng cửa lúc mấy giờ?"*.
 
-Transcript mỗi phiên được ghi tại `logs/transcript-<session>.jsonl`. Log terminal in
-`TTFB` của STT/LLM/TTS — dùng để điền bảng latency.
+Transcript mỗi phiên nằm trong `logs/transcript-<session>.jsonl`. Đưa đường dẫn tệp của phiên
+cần đo vào `voice-agent latency` để xem trung bình và p90. Có thể truyền nhiều đường dẫn.
 
 Lệnh offline hữu ích (không cần mic, không gọi API):
 
 ```bash
-voice-agent ask "độ trễ là gì"     # xem tool search_knowledge trả gì
+voice-agent ask "chép kho mã về máy" # xem tool search_knowledge trả gì
 voice-agent eval                   # retrieval accuracy trên eval/questions.json
 ```
 
@@ -154,12 +161,14 @@ src/voice_agent/
 ├── services.py    # factory STT / LLM / TTS / VAD theo provider
 ├── bot.py         # pipeline Pipecat + transcript
 ├── evaluation.py  # đánh giá retrieval offline
-└── cli.py         # voice-agent check | ask | eval | run | submission-check
-knowledge/faq.md   # tài liệu — bạn thay bằng domain của mình
+├── latency.py     # observer ghi độ trễ từng lượt vào transcript
+├── transcript.py  # ghi hội thoại và độ trễ ra JSONL
+└── cli.py         # voice-agent check | ask | eval | run | latency | submission-check
+knowledge/faq.md   # 18 mục hướng dẫn Git từ tài liệu chính thức
 eval/questions.json
-ARCHITECTURE.md    # bạn hoàn thiện
-docs/EVALUATION.md # bạn hoàn thiện
-report/README.md   # bạn điền: link video demo, khai báo dùng AI
+ARCHITECTURE.md    # kiến trúc và các cấu hình tuning
+docs/EVALUATION.md # kết quả kiểm thử
+report/README.md   # báo cáo và khai báo dùng AI
 TEAM.md            # bạn điền nếu làm nhóm
 CHECKPOINTS.md     # lộ trình CP1–CP5
 SUBMISSION.md      # cách đặt tên và nộp bài
